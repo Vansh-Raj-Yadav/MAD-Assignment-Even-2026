@@ -3,11 +3,15 @@ package com.example.q4_cameraapp;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.provider.MediaStore;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.Toast;
 
@@ -15,45 +19,52 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
+
+import java.io.File;
+import java.io.IOException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
 
-    ImageView imageView;
+    GridView gridView;
+    ImageAdapter adapter;
+    List<File> imageFiles = new ArrayList<>();
+    String currentPhotoPath;
 
-    // 1. The Engine to handle taking a photo
-    private final ActivityResultLauncher<Intent> cameraLauncher = registerForActivityResult(
-            new ActivityResultContracts.StartActivityForResult(),
-            result -> {
-                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                    // Grab the photo thumbnail and put it in the ImageView
-                    Bundle extras = result.getData().getExtras();
-                    Bitmap imageBitmap = (Bitmap) extras.get("data");
-                    imageView.setImageBitmap(imageBitmap);
-                }
-            }
-    );
-
-    // 2. The Engine to handle picking from the gallery
-    private final ActivityResultLauncher<Intent> galleryLauncher = registerForActivityResult(
-            new ActivityResultContracts.StartActivityForResult(),
-            result -> {
-                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                    // Grab the selected image URI and put it in the ImageView
-                    Uri imageUri = result.getData().getData();
-                    imageView.setImageURI(imageUri);
-                }
-            }
-    );
-
-    // 3. The Engine to handle the Camera Permission pop-up
+    // 1. Handle Camera Permission
     private final ActivityResultLauncher<String> requestPermissionLauncher = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(),
             isGranted -> {
                 if (isGranted) {
-                    openCamera();
+                    dispatchTakePictureIntent();
                 } else {
                     Toast.makeText(this, "Camera permission is required!", Toast.LENGTH_SHORT).show();
                 }
+            }
+    );
+
+    // 2. Handle the high-res photo returning from the camera
+    private final ActivityResultLauncher<Intent> cameraLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == RESULT_OK) {
+                    // The photo was saved successfully to the file path! Refresh our grid.
+                    loadImagesFromAppFolder();
+                }
+            }
+    );
+
+    // 3. Handle returning from the Details/Delete Screen
+    private final ActivityResultLauncher<Intent> detailsLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                // Whether they deleted an image or just looked at it, refresh the grid!
+                loadImagesFromAppFolder();
             }
     );
 
@@ -62,34 +73,109 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        imageView = findViewById(R.id.imageView);
+        gridView = findViewById(R.id.gridView);
         Button btnCapture = findViewById(R.id.btnCapture);
-        Button btnGallery = findViewById(R.id.btnGallery);
+        Button btnChooseFolder = findViewById(R.id.btnChooseFolder);
 
-        // What happens when you click "Take A Photo"
-        btnCapture.setOnClickListener(v -> checkCameraPermissionAndOpen());
+        // Setup the Grid
+        adapter = new ImageAdapter();
+        gridView.setAdapter(adapter);
 
-        // What happens when you click "Pick From Gallery"
-        btnGallery.setOnClickListener(v -> openGallery());
+        // What happens when you tap an image in the grid
+        gridView.setOnItemClickListener((parent, view, position, id) -> {
+            File selectedFile = imageFiles.get(position);
+            Intent intent = new Intent(MainActivity.this, ImageDetailsActivity.class);
+            intent.putExtra("IMAGE_PATH", selectedFile.getAbsolutePath());
+            detailsLauncher.launch(intent); // Launch expecting a result so we know to refresh
+        });
+
+        // The Camera Button
+        btnCapture.setOnClickListener(v -> {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                dispatchTakePictureIntent();
+            } else {
+                requestPermissionLauncher.launch(Manifest.permission.CAMERA);
+            }
+        });
+
+        // The Refresh Grid Button
+        btnChooseFolder.setOnClickListener(v -> {
+            loadImagesFromAppFolder();
+            // We just changed the text in this Toast message!
+            Toast.makeText(this, "Grid Refreshed!", Toast.LENGTH_SHORT).show();
+        });
+
+        // Load images on startup
+        loadImagesFromAppFolder();
     }
 
-    private void checkCameraPermissionAndOpen() {
-        // Check if Android has already given us permission
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            openCamera();
-        } else {
-            // Ask for permission!
-            requestPermissionLauncher.launch(Manifest.permission.CAMERA);
+    // --- LOGIC: Create a safe file for the full 4K photo ---
+    private File createImageFile() throws IOException {
+        String timeStamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
+        String imageFileName = "JPEG_" + timeStamp + "_";
+        File storageDir = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+        File image = File.createTempFile(imageFileName, ".jpg", storageDir);
+        currentPhotoPath = image.getAbsolutePath();
+        return image;
+    }
+
+    // --- LOGIC: Launch Camera with FileProvider ---
+    private void dispatchTakePictureIntent() {
+        Intent takePictureIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        if (takePictureIntent.resolveActivity(getPackageManager()) != null) {
+            File photoFile = null;
+            try {
+                photoFile = createImageFile();
+            } catch (IOException ex) {
+                Toast.makeText(this, "Error creating file", Toast.LENGTH_SHORT).show();
+            }
+            if (photoFile != null) {
+                Uri photoURI = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", photoFile);
+                takePictureIntent.putExtra(MediaStore.EXTRA_OUTPUT, photoURI);
+                cameraLauncher.launch(takePictureIntent);
+            }
         }
     }
 
-    private void openCamera() {
-        Intent takePictureIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-        cameraLauncher.launch(takePictureIntent);
+    // --- LOGIC: Read our specific folder and update the grid ---
+    private void loadImagesFromAppFolder() {
+        imageFiles.clear();
+        File storageDir = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+        if (storageDir != null && storageDir.exists()) {
+            File[] files = storageDir.listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    if (file.getName().endsWith(".jpg")) {
+                        imageFiles.add(file);
+                    }
+                }
+            }
+        }
+        adapter.notifyDataSetChanged();
     }
 
-    private void openGallery() {
-        Intent galleryIntent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
-        galleryLauncher.launch(galleryIntent);
+    // --- CUSTOM ADAPTER: How the GridView draws the images ---
+    private class ImageAdapter extends BaseAdapter {
+        @Override
+        public int getCount() { return imageFiles.size(); }
+        @Override
+        public Object getItem(int position) { return imageFiles.get(position); }
+        @Override
+        public long getItemId(int position) { return position; }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            ImageView imageView;
+            if (convertView == null) {
+                imageView = new ImageView(MainActivity.this);
+                imageView.setLayoutParams(new GridView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 300));
+                imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                imageView.setPadding(8, 8, 8, 8);
+            } else {
+                imageView = (ImageView) convertView;
+            }
+            imageView.setImageURI(Uri.fromFile(imageFiles.get(position)));
+            return imageView;
+        }
     }
 }
