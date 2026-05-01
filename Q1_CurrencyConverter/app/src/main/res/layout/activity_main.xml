@@ -2,78 +2,78 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:gravity="center_horizontal"
     android:orientation="vertical"
-    android:padding="24dp"
-    android:gravity="center_horizontal">
+    android:padding="24dp">
 
     <Button
         android:id="@+id/btnSettings"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Theme Settings"
-        android:layout_gravity="end" />
+        android:layout_gravity="end"
+        android:text="Theme Settings" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:layout_marginBottom="32dp"
         android:text="Currency Converter"
         android:textSize="24sp"
-        android:textStyle="bold"
-        android:layout_marginTop="32dp"
-        android:layout_marginBottom="32dp"/>
+        android:textStyle="bold" />
 
     <EditText
         android:id="@+id/etAmount"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="24dp"
         android:hint="Enter Amount"
         android:inputType="numberDecimal"
-        android:textSize="20sp"
-        android:layout_marginBottom="24dp"/>
+        android:textSize="20sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        android:layout_marginBottom="24dp"
         android:gravity="center"
-        android:layout_marginBottom="24dp">
+        android:orientation="horizontal">
 
         <Spinner
             android:id="@+id/spinnerFrom"
             android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_height="50dp"/>
+            android:layout_height="50dp"
+            android:layout_weight="1" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="8dp"
             android:text=" TO "
             android:textSize="18sp"
-            android:textStyle="bold"
-            android:layout_marginHorizontal="8dp"/>
+            android:textStyle="bold" />
 
         <Spinner
             android:id="@+id/spinnerTo"
             android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_height="50dp"/>
+            android:layout_height="50dp"
+            android:layout_weight="1" />
     </LinearLayout>
 
     <Button
         android:id="@+id/btnConvert"
         android:layout_width="match_parent"
         android:layout_height="60dp"
+        android:layout_marginBottom="32dp"
         android:text="CONVERT"
-        android:textSize="18sp"
-        android:layout_marginBottom="32dp"/>
+        android:textSize="18sp" />
 
     <TextView
         android:id="@+id/tvResult"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Result will appear here"
+        android:textColor="#2E7D32"
         android:textSize="24sp"
-        android:textStyle="bold"
-        android:textColor="#2E7D32"/>
+        android:textStyle="bold" />
 
 </LinearLayout>

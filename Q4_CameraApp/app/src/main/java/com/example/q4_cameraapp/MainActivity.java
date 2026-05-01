@@ -89,7 +89,7 @@ public class MainActivity extends AppCompatActivity {
             detailsLauncher.launch(intent); // Launch expecting a result so we know to refresh
         });
 
-        // The Camera Button
+        // The Camera Button76666
         btnCapture.setOnClickListener(v -> {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                 dispatchTakePictureIntent();
